@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="AirAware - Urban Air Quality Assistant">
+  <title>AirAware | Urban Air Quality Assistant</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f3f7f6;
+      color: #18332e;
+    }
+    header {
+      background: #123f36;
+      color: white;
+      padding: 22px 7%;
+    }
+    header h1 { margin: 0; font-size: 28px; }
+    header p { margin: 7px 0 0; color: #d4e9e2; }
+    main { max-width: 1050px; margin: 30px auto; padding: 0 18px; }
+    .panel {
+      background: white;
+      padding: 24px;
+      border-radius: 14px;
+      box-shadow: 0 4px 18px #163b3010;
+      margin-bottom: 22px;
+    }
+    .search { display: flex; gap: 10px; flex-wrap: wrap; }
+    input, button {
+      padding: 13px;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+    input { flex: 1; min-width: 220px; border: 1px solid #b8cbc5; }
+    button {
+      border: 0;
+      background: #14745d;
+      color: white;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:disabled { opacity: .6; cursor: wait; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 15px;
+    }
+    .metric {
+      background: #edf6f2;
+      padding: 20px;
+      border-radius: 12px;
+    }
+    .metric h3 { margin: 0 0 12px; font-size: 15px; }
+    .value { font-size: 28px; font-weight: bold; }
+    .unit { color: #60766e; font-size: 13px; }
+    #status { color: #526b62; margin-top: 14px; }
+    #advice { line-height: 1.6; }
+    footer { text-align: center; padding: 25px; color: #60766e; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌍 AirAware</h1>
+    <p>Your Urban Air Quality Assistant</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Check Air Quality</h2>
+      <p>Enter a location's latitude and longitude to check current pollutant readings.</p>
+      <div class="search">
+        <input id="lat" type="number" step="any" value="26.7271" aria-label="Latitude" placeholder="Latitude">
+        <input id="lon" type="number" step="any" value="88.3953" aria-label="Longitude" placeholder="Longitude">
+        <button id="checkBtn" onclick="getAirQuality()">Check Air</button>
+      </div>
+      <p id="status" role="status" aria-live="polite">Ready to check air quality.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Pollutant Readings</h2>
+      <div class="grid">
+        <div class="metric"><h3>PM2.5</h3><div class="value" id="pm25">--</div><span class="unit">µg/m³</span></div>
+        <div class="metric"><h3>PM10</h3><div class="value" id="pm10">--</div><span class="unit">µg/m³</span></div>
+        <div class="metric"><h3>Nitrogen Dioxide</h3><div class="value" id="no2">--</div><span class="unit">µg/m³</span></div>
+        <div class="metric"><h3>Ozone</h3><div class="value" id="ozone">--</div><span class="unit">µg/m³</span></div>
+        <div class="metric"><h3>Carbon Monoxide</h3><div class="value" id="co">--</div><span class="unit">µg/m³</span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Air Quality Guidance</h2>
+      <p id="advice">Check the readings to receive basic guidance.</p>
+      <p class="unit">These are pollutant concentrations, not an official AQI score or medical assessment.</p>
+    </section>
+  </main>
+
+  <footer>AirAware | Urban Air Quality Assistant</footer>
+
+  <script>
+    const API_URL = "https://airaware-3pzk.onrender.com";
+
+    async function getAirQuality() {
+      const lat = document.getElementById("lat").value;
+      const lon = document.getElementById("lon").value;
+      const status = document.getElementById("status");
+      const button = document.getElementById("checkBtn");
+
+      if (lat === "" || lon === "" || Number(lat) < -90 ||
+          Number(lat) > 90 || Number(lon) < -180 || Number(lon) > 180) {
+        status.textContent = "Please enter valid latitude and longitude.";
+        return;
+      }
+
+      button.disabled = true;
+      status.textContent = "Fetching air quality readings...";
+
+      try {
+        const response = await fetch(
+          `${API_URL}/api/air-quality?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`
+        );
+
+        if (!response.ok) throw new Error("API request failed");
+
+        const result = await response.json();
+        if (!result.success || !result.data) throw new Error("Invalid data received");
+
+        const data = result.data;
+        const show = (id, value) => {
+          document.getElementById(id).textContent =
+            Number.isFinite(Number(value)) ? Number(value).toFixed(1) : "--";
+        };
+
+        show("pm25", data.pm2_5);
+        show("pm10", data.pm10);
+        show("no2", data.nitrogen_dioxide);
+        show("ozone", data.ozone);
+        show("co", data.carbon_monoxide);
+
+        const pm = Number(data.pm2_5);
+        document.getElementById("advice").textContent =
+          Number.isFinite(pm) && pm > 0
+            ? "PM2.5 reading received. If pollution is elevated, consider reducing prolonged outdoor exertion. Follow local official air-quality advisories."
+            : "Readings received. Follow local official air-quality advisories.";
+
+        status.textContent = "Air quality readings updated successfully.";
+      } catch (error) {
+        status.textContent = "Unable to fetch readings. Please try again.";
+        document.getElementById("advice").textContent =
+          "Data is currently unavailable. Please try again later.";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    getAirQuality();
+  </script>
+</body>
+</html>
