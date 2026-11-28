@@ -11,7 +11,9 @@ const app = express();
 app.use(helmet());
 
 // CORS - temporary open during development
-app.use(cors());
+app.use(cors({
+    origin: "https://airaware-frontend.onrender.com"
+}));
 
 // JSON request handling
 app.use(express.json());
