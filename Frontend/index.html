@@ -93,6 +93,7 @@
     <section class="panel">
       <h2>Air Quality Guidance</h2>
       <p id="advice">Check the readings to receive basic guidance.</p>
+      <p id="aiStatus" class="unit" role="status" aria-live="polite"></p>
       <p class="unit">These are pollutant concentrations, not an official AQI score or medical assessment.</p>
     </section>
   </main>
@@ -144,6 +145,38 @@
           Number.isFinite(pm) && pm > 0
             ? "PM2.5 reading received. If pollution is elevated, consider reducing prolonged outdoor exertion. Follow local official air-quality advisories."
             : "Readings received. Follow local official air-quality advisories.";
+            const aiStatus = document.getElementById("aiStatus");
+const adviceElement = document.getElementById("advice");
+
+adviceElement.textContent = "Generating AI advice...";
+aiStatus.textContent = "Connecting to Gemini AI...";
+
+try {
+  const aiResponse = await fetch(`${API_URL}/api/ai-advice`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      airQuality: data
+    })
+  });
+
+  const aiResult = await aiResponse.json();
+
+  if (!aiResponse.ok || !aiResult.success) {
+    throw new Error(aiResult.message || "AI advice unavailable");
+  }
+
+  adviceElement.textContent = aiResult.advice;
+  aiStatus.textContent = "AI advice generated successfully by Gemini.";
+
+} catch (aiError) {
+  adviceElement.textContent =
+    "AI advice is temporarily unavailable. Please follow local official air-quality advisories.";
+  aiStatus.textContent = "Gemini AI connection unavailable.";
+  console.error("AI advice error:", aiError);
+}
 
         status.textContent = "Air quality readings updated successfully.";
       } catch (error) {
